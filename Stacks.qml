@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
@@ -67,6 +68,11 @@ Item {
   readonly property real baseX: Math.max(labelMax + iconSize, Math.min(canvas.width - iconSize * 4, pointerLocalX))
   readonly property real baseY: Math.max(step * 3, Math.min(canvas.height - iconSize * 0.5, pointerLocalY - iconSize * 0.7))
   readonly property real cardBottom: Math.max(Style.space(200), pointerLocalY - iconSize * 0.6)
+  // The dock's strip, from just above the clicked icon down: the stack takes
+  // no input there, so the dock keeps its hover (and stays out) and its
+  // clicks work. Clicking the same stack's icon closes it, as on a Mac.
+  readonly property real dockTop: pointerY >= 0 && monitor ? Math.max(0, pointerLocalY - iconSize * 0.45) : canvas.height
+  property var openedOver: null
   readonly property int capacity: FanModel.fanCapacity(baseY, step, Style.space(16), pillHeight + Style.space(24), limit)
 
   readonly property string cacheHome: Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")
@@ -85,6 +91,8 @@ Item {
     try { payload = JSON.parse(payloadJson || "{}") } catch (e) { payload = ({}) }
     var nextDir = String(payload.dir || "").replace(/\/+$/, "")
     if (!nextDir || nextDir[0] !== "/") { root.dismiss(); return }
+    // The dock icon of the open stack, clicked again: close it.
+    if (root.opened && nextDir === root.rootDir) { root.dismiss(); return }
 
     closeTimer.stop()
     root.dragging = false
@@ -98,6 +106,7 @@ Item {
     root.limit = Math.max(1, Math.min(40, Number(payload.limit) || 12))
     root.list(nextDir)
 
+    root.openedOver = Hyprland.activeToplevel
     root.opened = true
     panel.shown = true
     Qt.callLater(function() { keys.forceActiveFocus() })
@@ -311,6 +320,18 @@ Item {
 
   Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", root.stateDir])
 
+  // Another app taking focus (one launched from the dock, say) closes the
+  // stack, as on a Mac.
+  Connections {
+    target: Hyprland
+    function onActiveToplevelChanged() {
+      if (root.opened && Hyprland.activeToplevel && Hyprland.activeToplevel !== root.openedOver) root.dismiss()
+    }
+    function onRawEvent(event) {
+      if (root.opened && event.name === "openwindow") root.dismiss()
+    }
+  }
+
   Timer {
     id: closeTimer
     interval: Style.duration(140)
@@ -329,9 +350,20 @@ Item {
     WlrLayershell.namespace: "bibstha-stacks"
     // While a file is being dragged out, take no input at all so the drop
     // lands on whatever window is under the pointer.
-    mask: root.dragging ? noInput : null
+    mask: root.dragging ? noInput : inputRegion
 
     Region { id: noInput }
+    Region {
+      id: inputRegion
+      item: canvas
+      Region {
+        intersection: Intersection.Subtract
+        x: 0
+        y: Math.round(root.dockTop)
+        width: Math.round(canvas.width)
+        height: Math.max(0, Math.round(canvas.height - root.dockTop))
+      }
+    }
 
     Item {
       id: canvas

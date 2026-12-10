@@ -29,6 +29,15 @@ still a guess. Update this when a number gets checked on a real Mac.
 
 - **Display as Folder or Stack** changes the dock icon itself. The Omarchy
   dock draws its own icons and has no hook for this, so it is left out.
+- The dock hides while the pointer is over an open stack, if it is set to
+  auto-hide. A plugin can't hold the Omarchy dock open, and the dock has no
+  hook for it. The stack does leave the dock's strip alone, so the dock stays
+  up while the pointer is on it and its clicks still work: clicking the same
+  stack again closes it, and another app taking focus closes it too.
+- When a stack opens, the dock pulses its icon and, after 2 seconds, shows
+  "Launching <name>", because it waits for a window that a stack never opens.
+  A clone of `omarchy.osd` can drop that message; the pulse needs a dock
+  change.
 - The options live inside the open stack, not on the dock icon's right-click
   menu. That menu is built into the Omarchy dock, and it has no way to add
   entries from a `.desktop` file.
