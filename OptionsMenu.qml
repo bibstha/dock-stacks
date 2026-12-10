@@ -17,8 +17,8 @@ BorderSurface {
 
   width: Math.max(Style.space(200), column.implicitWidth) + padding * 2
   height: column.implicitHeight + padding * 2
-  x: Math.max(Style.space(8), Math.min(stack.canvas.width - width - Style.space(8), atX))
-  y: Math.max(Style.space(8), Math.min(stack.canvas.height - height - Style.space(8), atY - height))
+  x: Math.max(Style.space(8), Math.min(stack.cw - width - Style.space(8), atX))
+  y: Math.max(Style.space(8), Math.min(stack.ch - height - Style.space(8), atY - height))
   radius: Style.cornerRadius
   color: Commons.Color.popups.background
   borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)

@@ -108,9 +108,9 @@ Item {
 
     Behavior on t {
       SequentialAnimation {
-        PauseAnimation { duration: fan.stack.revealed ? Style.duration(Math.min(row.slot, 12) * 9) : 0 }
+        PauseAnimation { duration: fan.stack.revealed ? Style.duration(Math.min(row.slot, 12) * 5) : 0 }
         NumberAnimation {
-          duration: Style.duration(fan.stack.revealed ? 190 : 120)
+          duration: Style.duration(fan.stack.revealed ? 170 : 120)
           easing.type: Easing.Bezier
           easing.bezierCurve: Style.easeOut
         }

@@ -49,9 +49,8 @@ Item {
   Shadow {
     anchors.fill: surface
     radius: surface.radius
-    color: Commons.Color.popups.background
-    blur: 1.0
-    strength: 0.3
+    large: true
+    strength: 0.32
     offsetY: 8
   }
 

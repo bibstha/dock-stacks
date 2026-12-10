@@ -41,7 +41,8 @@ MouseArea {
     Drag.supportedActions: Qt.CopyAction
     Drag.proposedAction: Qt.CopyAction
     Drag.mimeData: ({ "text/uri-list": FanModel.fileUrl(handle.path) + "\r\n" })
-    Drag.imageSource: handle.dragImage
+    // Set when a drag starts, not up front: the drag image loads
+    // synchronously, and a dozen full-size screenshots stall the shell.
     Drag.imageSourceSize: Qt.size(handle.imageSize, handle.imageSize)
     Drag.onDragFinished: function(action) { handle.stack.dismiss() }
   }
@@ -51,6 +52,9 @@ MouseArea {
   Timer {
     id: dragStart
     interval: 30
-    onTriggered: proxy.Drag.active = true
+    onTriggered: {
+      proxy.Drag.imageSource = handle.dragImage
+      proxy.Drag.active = true
+    }
   }
 }

@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import "FanModel.js" as FanModel
 
 // A file's picture: a framed thumbnail for images, else its file-type icon.
@@ -26,20 +25,21 @@ Item {
   property int iconIndex: 0
   onEntryChanged: { iconIndex = 0; thumbIndex = 0 }
   // What a drag shows under the pointer.
-  readonly property string dragImage: thumbnail || (icons.length > iconIndex ? icons[iconIndex] : "")
+  // The small cached copy when there is one.
+  readonly property string dragImage: thumbSources.length ? thumbSources[0] : (icons.length > iconIndex ? icons[iconIndex] : "")
 
   width: size
   height: size
   opacity: pressed ? 0.6 : 1
 
-  layer.enabled: shadow
-  layer.effect: MultiEffect {
-    autoPaddingEnabled: true
-    shadowEnabled: true
-    shadowColor: "#000000"
-    shadowBlur: 0.5
-    shadowOpacity: 0.35
-    shadowVerticalOffset: 2
+  Shadow {
+    visible: fileIcon.shadow && thumb.visible
+    x: thumb.x + (thumb.width - thumb.paintedWidth) / 2
+    y: thumb.y + (thumb.height - thumb.paintedHeight) / 2
+    width: thumb.paintedWidth
+    height: thumb.paintedHeight
+    strength: 0.45
+    offsetY: 2
   }
 
   Image {

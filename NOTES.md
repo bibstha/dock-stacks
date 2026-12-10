@@ -88,6 +88,39 @@ and update the table and `GRID_*` in `FanModel.js`.
 - **Type and color:** these follow the Omarchy theme, not San Francisco and
   the macOS appearance, so stacks match the rest of the desktop.
 
+## Speed
+
+On a Mac a stack opens with no delay, because the Dock itself draws it. Here
+a dock click goes through the dock's app launcher, so the work inside the
+plugin has to be as small as possible. Measured from the request to the first
+frame:
+
+| | Before | Now |
+|---|---|---|
+| Reopen the same stack | 50–370 ms | ~0 ms |
+| Switch to another stack | 50–630 ms | 15–35 ms |
+
+What made the difference:
+
+- **A surface that stays mapped.** There is one transparent layer per screen,
+  and it takes no input while idle. Opening a stack no longer waits for the
+  compositor to create a surface and report its size and scale.
+- **The last view stays built.** Reopening only shows it again and plays the
+  animation.
+- **The listing is cached per folder.** The stack draws from the last listing
+  at once, and the refresh (`stat`, plus a thumbnail-cache check) starts
+  after the opening animation, because starting a process stalls the shell
+  for a moment.
+- **The drag image loads only when a drag starts.** A QML `Drag.imageSource`
+  loads synchronously, and a dozen full-size 4K screenshots took about
+  300 ms. It now uses the small cached thumbnail.
+- **Shadows are pre-blurred images** (`assets/shadow-*.png`, nine-patch), not
+  live blur effects, which are slow to create for a dozen rows.
+
+What remains is the dock's launch path: `uwsm-app` → `gtk-launch` →
+`omarchy-stack` takes about 100 ms before the plugin hears anything. A
+keybinding that runs `omarchy-stack` directly skips it, taking about 20 ms.
+
 ## Fan geometry
 
 Measured by eye against macOS screenshots, not from a spec:

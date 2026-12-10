@@ -43,10 +43,17 @@ Item {
   property real optionsX: 0
   property real optionsY: 0
 
-  readonly property alias canvas: canvas
+  // The window showing the stack (one stays mapped per screen, so opening
+  // needs no new surface), and its canvas and key handler.
+  property var activeScreen: null
+  property Item canvas: null
+  property Item keysItem: null
+  property bool showing: false
+  readonly property real cw: canvas ? canvas.width : (activeScreen ? activeScreen.width : 0)
+  readonly property real ch: canvas ? canvas.height : (activeScreen ? activeScreen.height : 0)
   readonly property bool canGoBack: history.length > 0
   readonly property string dirTitle: canGoBack ? dir.split("/").pop() : title
-  readonly property bool revealed: opened && loaded && panel.contentRevealed
+  readonly property bool revealed: opened && loaded && canvas !== null
 
   readonly property int iconSize: Style.space(60)
   readonly property int step: Style.space(68)
@@ -62,16 +69,16 @@ Item {
 
   // Where the stack opens, in the overlay's own coordinates: above the dock
   // icon that was clicked, or bottom center when the pointer is unknown.
-  readonly property var monitor: panel.targetMonitor
-  readonly property real pointerLocalX: monitor && pointerX >= 0 ? pointerX - monitor.x : canvas.width / 2
-  readonly property real pointerLocalY: monitor && pointerY >= 0 ? pointerY - monitor.y : canvas.height - Style.space(40)
-  readonly property real baseX: Math.max(labelMax + iconSize, Math.min(canvas.width - iconSize * 4, pointerLocalX))
-  readonly property real baseY: Math.max(step * 3, Math.min(canvas.height - iconSize * 0.5, pointerLocalY - iconSize * 0.7))
+  readonly property var monitor: activeScreen
+  readonly property real pointerLocalX: monitor && pointerX >= 0 ? pointerX - monitor.x : cw / 2
+  readonly property real pointerLocalY: monitor && pointerY >= 0 ? pointerY - monitor.y : ch - Style.space(40)
+  readonly property real baseX: Math.max(labelMax + iconSize, Math.min(cw - iconSize * 4, pointerLocalX))
+  readonly property real baseY: Math.max(step * 3, Math.min(ch - iconSize * 0.5, pointerLocalY - iconSize * 0.7))
   readonly property real cardBottom: Math.max(Style.space(200), pointerLocalY - iconSize * 0.6)
   // The dock's strip, from just above the clicked icon down: the stack takes
   // no input there, so the dock keeps its hover (and stays out) and its
   // clicks work. Clicking the same stack's icon closes it, as on a Mac.
-  readonly property real dockTop: pointerY >= 0 && monitor ? Math.max(0, pointerLocalY - iconSize * 0.45) : canvas.height
+  readonly property real dockTop: pointerY >= 0 && monitor ? Math.max(0, pointerLocalY - iconSize * 0.45) : ch
   property var openedOver: null
   readonly property int capacity: FanModel.fanCapacity(baseY, step, Style.space(16), pillHeight + Style.space(24), limit)
 
@@ -95,6 +102,9 @@ Item {
     if (root.opened && nextDir === root.rootDir) { root.dismiss(); return }
 
     closeTimer.stop()
+    // Another folder: drop the old view first, so the new one is built once,
+    // with its own items.
+    if (nextDir !== root.rootDir) root.loaded = false
     root.dragging = false
     root.optionsOpen = false
     root.selected = -1
@@ -104,12 +114,25 @@ Item {
     root.pointerX = Number(payload.x) >= 0 ? Number(payload.x) : -1
     root.pointerY = Number(payload.y) >= 0 ? Number(payload.y) : -1
     root.limit = Math.max(1, Math.min(40, Number(payload.limit) || 12))
+    root.activeScreen = root.screenAt(root.pointerX, root.pointerY)
     root.list(nextDir)
 
     root.openedOver = Hyprland.activeToplevel
+    root.showing = true
     root.opened = true
-    panel.shown = true
-    Qt.callLater(function() { keys.forceActiveFocus() })
+    Qt.callLater(function() { if (root.keysItem) root.keysItem.forceActiveFocus() })
+  }
+
+  // The screen under the pointer, else the focused one.
+  function screenAt(x, y) {
+    var screens = Quickshell.screens
+    for (var i = 0; i < screens.length; i++) {
+      var s = screens[i]
+      if (x >= s.x && x < s.x + s.width && y >= s.y && y < s.y + s.height) return s
+    }
+    var focused = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+    for (var j = 0; j < screens.length; j++) if (screens[j].name === focused) return screens[j]
+    return screens.length ? screens[0] : null
   }
 
   // The shell calls this from hide(); let the stack fold back before the
@@ -129,19 +152,39 @@ Item {
 
   // Moving between folders keeps the old items up until the new ones arrive,
   // so the panel doesn't blink.
+  // The last listing of each folder, shown at once on the next open while a
+  // fresh one is read.
+  property var listingCache: ({})
+
   function list(path, keep) {
     root.dir = path
-    if (!keep) {
+    var cached = root.listingCache[path]
+    if (cached) {
+      root.listing = cached
+      root.listed = true
+      root.loaded = true
+    } else if (!keep) {
       root.loaded = false
       root.listing = []
       root.listed = false
-      root.scanned = false
-      thumbScan.running = false
-      thumbScan.running = true
     }
-    lister.running = false
     lister.target = path
+    // Starting a process stalls the shell for a moment, so with a cached
+    // listing on screen the refresh waits until the stack has opened.
+    if (cached) refreshTimer.restart()
+    else root.refresh()
+  }
+
+  function refresh() {
+    if (!thumbScan.running) thumbScan.running = true
+    lister.running = false
     lister.running = true
+  }
+
+  Timer {
+    id: refreshTimer
+    interval: 260
+    onTriggered: root.refresh()
   }
 
   function enterFolder(path) {
@@ -265,9 +308,15 @@ Item {
     stdout: StdioCollector {
       onStreamFinished: {
         if (lister.target !== root.dir) return
-        root.listing = FanModel.parseStat(text, root.dir)
+        var fresh = FanModel.parseStat(text, root.dir)
+        var next = ({})
+        for (var k in root.listingCache) next[k] = root.listingCache[k]
+        next[root.dir] = fresh
+        root.listingCache = next
+        // Unchanged since the cached copy: keep what's on screen as it is.
+        if (!root.listed || JSON.stringify(fresh) !== JSON.stringify(root.listing)) root.listing = fresh
         root.listed = true
-        root.loaded = root.listed && root.scanned
+        root.loaded = true
         if (root.scanned) root.makeThumbnails()
       }
     }
@@ -284,7 +333,6 @@ Item {
         root.thumbSet = set
         if (root.scanned) return
         root.scanned = true
-        root.loaded = root.listed && root.scanned
         if (root.listed) root.makeThumbnails()
       }
     }
@@ -318,7 +366,10 @@ Item {
     }
   }
 
-  Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", root.stateDir])
+  Component.onCompleted: {
+    Quickshell.execDetached(["mkdir", "-p", root.stateDir])
+    thumbScan.running = true
+  }
 
   // Another app taking focus (one launched from the dock, say) closes the
   // stack, as on a Mac.
@@ -335,114 +386,134 @@ Item {
   Timer {
     id: closeTimer
     interval: Style.duration(140)
+    // The view stays built (hidden) for the next open, which then only has
+    // to show it.
     onTriggered: {
-      panel.shown = false
+      root.showing = false
       root.dragging = false
-      root.listing = []
-      root.loaded = false
     }
   }
 
-  OverlayWindow {
-    id: panel
-    shown: false
-    color: "transparent"
-    WlrLayershell.namespace: "bibstha-stacks"
-    // While a file is being dragged out, take no input at all so the drop
-    // lands on whatever window is under the pointer.
-    mask: root.dragging ? noInput : inputRegion
+  Variants {
+    model: Quickshell.screens
 
-    Region { id: noInput }
-    Region {
-      id: inputRegion
-      item: canvas
-      Region {
-        intersection: Intersection.Subtract
-        x: 0
-        y: Math.round(root.dockTop)
-        width: Math.round(canvas.width)
-        height: Math.max(0, Math.round(canvas.height - root.dockTop))
-      }
-    }
+    delegate: Component {
+      PanelWindow {
+        id: panel
+        required property var modelData
+        readonly property bool current: root.showing && root.activeScreen === modelData
 
-    Item {
-      id: canvas
-      anchors.fill: parent
-      opacity: root.dragging ? 0 : 1
+        screen: modelData
+        anchors { top: true; bottom: true; left: true; right: true }
+        exclusionMode: ExclusionMode.Ignore
+        color: "transparent"
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "bibstha-stacks"
+        WlrLayershell.keyboardFocus: current && root.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        // Mapped all the time but takes no input until it shows a stack; while a
+        // file is dragged out it takes none either, so the drop lands on
+        // whatever window is under the pointer.
+        mask: current && !root.dragging ? inputRegion : noInput
 
-      MouseArea {
-        anchors.fill: parent
-        acceptedButtons: Qt.AllButtons
-        onPressed: root.dismiss()
-      }
-
-      Item {
-        id: keys
-        anchors.fill: parent
-        focus: true
-        Keys.onPressed: function(event) {
-          var n = root.selectable()
-          var fan = root.view === "fan"
-          var cols = FanModel.gridColumns(Math.min(root.entries.length, 600))
-          var mod = (event.modifiers & Qt.ControlModifier) || (event.modifiers & Qt.MetaModifier)
-          if (mod && root.view === "grid" && (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal)) {
-            root.resizeGrid(8)
-          } else if (mod && root.view === "grid" && event.key === Qt.Key_Minus) {
-            root.resizeGrid(-8)
-          } else if (event.key === Qt.Key_Escape) {
-            if (root.optionsOpen) root.optionsOpen = false
-            else root.dismiss()
-          } else if (event.key === Qt.Key_Backspace || (event.key === Qt.Key_Left && root.view === "list")) {
-            root.goBack()
-          } else if (event.key === Qt.Key_Up) {
-            var up = root.view === "grid" ? -cols : (fan ? 1 : -1)
-            root.selected = root.selected < 0 ? (fan ? 0 : n - 1) : Math.max(0, Math.min(n - 1, root.selected + up))
-          } else if (event.key === Qt.Key_Down) {
-            var down = root.view === "grid" ? cols : (fan ? -1 : 1)
-            root.selected = root.selected < 0 ? 0 : Math.max(0, Math.min(n - 1, root.selected + down))
-          } else if (root.view === "grid" && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
-            var forward = event.key === Qt.Key_Right ? !Commons.I18n.rightToLeft : Commons.I18n.rightToLeft
-            root.selected = Math.max(0, Math.min(n - 1, root.selected + (forward ? 1 : -1)))
-          } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            root.activateSelected()
-          } else {
-            return
-          }
-          event.accepted = true
+        onCurrentChanged: if (current) {
+          root.canvas = canvas
+          root.keysItem = keys
         }
-      }
 
-      Loader {
-        anchors.fill: parent
-        active: root.loaded && panel.contentRevealed && root.view === "fan"
-        sourceComponent: FanView { stack: root }
-      }
+        Region { id: noInput }
+        Region {
+          id: inputRegion
+          item: canvas
+          Region {
+            intersection: Intersection.Subtract
+            x: 0
+            y: Math.round(root.dockTop)
+            width: Math.round(canvas.width)
+            height: Math.max(0, Math.round(canvas.height - root.dockTop))
+          }
+        }
 
-      Loader {
-        anchors.fill: parent
-        active: root.loaded && panel.contentRevealed && root.view === "grid"
-        sourceComponent: Item { GridPanel { stack: root } }
-      }
+        Item {
+          id: canvas
+          anchors.fill: parent
+          visible: panel.current
+          opacity: root.dragging ? 0 : 1
 
-      Loader {
-        anchors.fill: parent
-        active: root.loaded && panel.contentRevealed && root.view === "list"
-        sourceComponent: Item { ListPanel { stack: root } }
-      }
+          MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onPressed: root.dismiss()
+          }
 
-      // Clicks beside the options menu close just the menu.
-      MouseArea {
-        anchors.fill: parent
-        visible: root.optionsOpen
-        acceptedButtons: Qt.AllButtons
-        onPressed: root.optionsOpen = false
-      }
+          Item {
+            id: keys
+            anchors.fill: parent
+            focus: true
+            Keys.onPressed: function(event) {
+              var n = root.selectable()
+              var fan = root.view === "fan"
+              var cols = FanModel.gridColumns(Math.min(root.entries.length, 600))
+              var mod = (event.modifiers & Qt.ControlModifier) || (event.modifiers & Qt.MetaModifier)
+              if (mod && root.view === "grid" && (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal)) {
+                root.resizeGrid(8)
+              } else if (mod && root.view === "grid" && event.key === Qt.Key_Minus) {
+                root.resizeGrid(-8)
+              } else if (event.key === Qt.Key_Escape) {
+                if (root.optionsOpen) root.optionsOpen = false
+                else root.dismiss()
+              } else if (event.key === Qt.Key_Backspace || (event.key === Qt.Key_Left && root.view === "list")) {
+                root.goBack()
+              } else if (event.key === Qt.Key_Up) {
+                var up = root.view === "grid" ? -cols : (fan ? 1 : -1)
+                root.selected = root.selected < 0 ? (fan ? 0 : n - 1) : Math.max(0, Math.min(n - 1, root.selected + up))
+              } else if (event.key === Qt.Key_Down) {
+                var down = root.view === "grid" ? cols : (fan ? -1 : 1)
+                root.selected = root.selected < 0 ? 0 : Math.max(0, Math.min(n - 1, root.selected + down))
+              } else if (root.view === "grid" && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
+                var forward = event.key === Qt.Key_Right ? !Commons.I18n.rightToLeft : Commons.I18n.rightToLeft
+                root.selected = Math.max(0, Math.min(n - 1, root.selected + (forward ? 1 : -1)))
+              } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                root.activateSelected()
+              } else {
+                return
+              }
+              event.accepted = true
+            }
+          }
 
-      OptionsMenu {
-        visible: root.optionsOpen
-        stack: root
-        atX: root.optionsX
-        atY: root.optionsY
+          Loader {
+            anchors.fill: parent
+            active: panel.modelData === root.activeScreen && root.loaded && root.view === "fan"
+            sourceComponent: FanView { stack: root }
+          }
+
+          Loader {
+            anchors.fill: parent
+            active: panel.modelData === root.activeScreen && root.loaded && root.view === "grid"
+            sourceComponent: Item { GridPanel { stack: root } }
+          }
+
+          Loader {
+            anchors.fill: parent
+            active: panel.modelData === root.activeScreen && root.loaded && root.view === "list"
+            sourceComponent: Item { ListPanel { stack: root } }
+          }
+
+          // Clicks beside the options menu close just the menu.
+          MouseArea {
+            anchors.fill: parent
+            visible: root.optionsOpen
+            acceptedButtons: Qt.AllButtons
+            onPressed: root.optionsOpen = false
+          }
+
+          OptionsMenu {
+            visible: root.optionsOpen
+            stack: root
+            atX: root.optionsX
+            atY: root.optionsY
+          }
+        }
       }
     }
   }
