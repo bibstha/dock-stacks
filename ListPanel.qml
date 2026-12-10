@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons
+import "FanModel.js" as FanModel
 
 // List: a menu-like column of small icons and names. Folders open in place
 // (marked ›); the back button returns.
@@ -13,7 +14,7 @@ StackCard {
   readonly property int fullHeight: Math.max(1, items.length) * rowHeight
 
   cardWidth: Style.space(360)
-  bodyHeight: Math.min(fullHeight, maxBodyHeight)
+  bodyHeight: Math.min(fullHeight, rowHeight * FanModel.LIST_MAX_ROWS, maxBodyHeight)
 
   Text {
     visible: list.items.length === 0
@@ -62,7 +63,8 @@ StackCard {
         stack: list.stack
         entry: row.modelData
         size: list.iconSize
-        x: Style.spacing.controlPaddingX
+        pressed: handle.pressed
+        x: Style.space(8)
         anchors.verticalCenter: parent.verticalCenter
       }
 

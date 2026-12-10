@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import "FanModel.js" as FanModel
 
 // A file's picture: a framed thumbnail for images, else its file-type icon.
@@ -8,6 +9,10 @@ Item {
   required property var stack
   property var entry: null
   property int size: 64
+  // A soft shadow under the picture, for the fan where icons float freely.
+  property bool shadow: false
+  // Dimmed while the pointer holds it down, as Finder does.
+  property bool pressed: false
 
   readonly property string thumbnail: entry && !entry.isDir && FanModel.isImage(entry.name) ? FanModel.fileUrl(entry.path) : ""
   // A small cached copy when there is one (ours, or the freedesktop cache file
@@ -25,6 +30,17 @@ Item {
 
   width: size
   height: size
+  opacity: pressed ? 0.6 : 1
+
+  layer.enabled: shadow
+  layer.effect: MultiEffect {
+    autoPaddingEnabled: true
+    shadowEnabled: true
+    shadowColor: "#000000"
+    shadowBlur: 0.5
+    shadowOpacity: 0.35
+    shadowVerticalOffset: 2
+  }
 
   Image {
     id: thumb

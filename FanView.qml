@@ -28,8 +28,8 @@ Item {
         entry: modelData
         size: fan.stack.iconSize
         anchors.right: parent.right
-        scale: parent.hot ? 1.08 : 1
-        Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+        shadow: true
+        pressed: handle.pressed
       }
 
       DragHandle {
@@ -55,7 +55,14 @@ Item {
       : strings.t("open")
     hot: folderHandle.containsMouse || fan.stack.selected === fan.count
 
+    Shadow {
+      anchors.fill: openCircle
+      radius: openCircle.radius
+      color: openCircle.color
+    }
+
     Rectangle {
+      id: openCircle
       anchors.right: parent.right
       anchors.rightMargin: (fan.stack.iconSize - width) / 2
       anchors.verticalCenter: parent.verticalCenter
@@ -122,21 +129,27 @@ Item {
       angle: row.point.angle * 0.5 * row.t
     }
 
+    Shadow {
+      anchors.fill: pill
+      radius: pill.radius
+      color: pill.color
+    }
+
     Rectangle {
       id: pill
-      width: Math.min(fan.stack.labelMax, labelText.implicitWidth + Style.space(20))
+      width: Math.min(fan.stack.labelMax, labelText.implicitWidth + Style.space(24))
       height: fan.stack.pillHeight
       radius: height / 2
-      x: row.width - fan.stack.iconSize - Style.space(10) - width
+      x: row.width - fan.stack.iconSize - Style.space(8) - width
       anchors.verticalCenter: parent.verticalCenter
       color: row.hot ? fan.stack.hotColor : fan.stack.pillColor
-      border.width: 1
-      border.color: row.hot ? fan.stack.hotColor : fan.stack.pillBorder
+      border.width: row.hot ? 0 : 1
+      border.color: fan.stack.pillBorder
 
       Text {
         id: labelText
         anchors.centerIn: parent
-        width: Math.min(implicitWidth, parent.width - Style.space(20))
+        width: Math.min(implicitWidth, parent.width - Style.space(24))
         textFormat: Text.PlainText
         text: row.label
         elide: Text.ElideMiddle

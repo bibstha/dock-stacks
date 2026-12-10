@@ -49,14 +49,35 @@ not a window:
 |---|---|---|
 | Columns | 3 to 5, about √n | Grows with the item count but stays roughly square; macOS grids look about 4–5 wide for a busy Downloads folder |
 | Visible rows | at most 4, then scroll | Keeps the panel in the lower part of the screen, near the dock |
-| Icon | 48 px (32–96, steps of 8) | Smaller than Finder's 64 px icon view default, close to how a Dock grid looks |
-| Cell | icon + 44 wide, icon + 14 + two label lines tall | Room for a two-line, middle-elided name under each icon |
+| List rows | at most 12, then scroll | The same idea for List: a menu-sized popover, not a column the height of the screen |
+| Icon | 56 px (32–96, steps of 8) | Smaller than Finder's 64 px icon view default, close to how a Dock grid looks; 48 made wide screenshots too thin to read |
+| Cell | icon + 56 wide, icon + 14 + two label lines tall | Room for about 15 characters a line in the theme's monospace font; narrower cells cut names to their first word |
 
-With the defaults, a full grid is about 460 × 450 logical px.
+With the defaults, a full grid is about 580 × 470 logical px.
 
 To check: open a Downloads grid stack on a current Mac with a known item
 count. Note the visible columns and rows, measure an icon against the Dock,
 and update the table and `GRID_*` in `FanModel.js`.
+
+## Polish (Apple HIG conventions)
+
+- **Pointer:** the plain arrow over items, as in Finder and the Dock. Only
+  link-style buttons ("Open in Files", back) are links, drawn in the accent
+  color.
+- **Hover:** the fan highlights the name pill in the accent color, and the
+  grid and list show a soft rounded tile. Icons don't grow on hover, since
+  macOS stacks don't do that.
+- **Press:** an icon dims to 60% while held, as Finder dims a pressed icon.
+- **Names:** the fan and list use one line, shortened in the middle so the
+  extension and timestamp stay. The grid uses Finder's rule: break between
+  words (after `-`, `_`, `.`), at most two lines, shortened in the middle.
+- **Depth:** soft shadows under fan pills, fan icons and panels, so they
+  separate from busy windows behind them. There is no scrim, as on macOS.
+- **Spacing:** an 8 px rhythm for padding and gaps.
+- **Motion:** about 180 ms in and 120 ms out, eased out, and it respects
+  Omarchy's animations toggle.
+- **Type and color:** these follow the Omarchy theme, not San Francisco and
+  the macOS appearance, so stacks match the rest of the desktop.
 
 ## Fan geometry
 

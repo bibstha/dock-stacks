@@ -14,7 +14,6 @@ MouseArea {
 
   acceptedButtons: Qt.LeftButton | Qt.RightButton
   hoverEnabled: true
-  cursorShape: Qt.PointingHandCursor
   drag.target: path ? proxy : null
   drag.threshold: 6
 

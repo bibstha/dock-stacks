@@ -14,7 +14,7 @@ StackCard {
   // the grid shows at most GRID_MAX_ROWS rows before it scrolls.
   readonly property int iconSize: Style.space(stack.gridIcon)
   readonly property int labelHeight: Math.ceil((Style.font.small || Math.round(Style.font.body * 0.85)) * 2.6)
-  readonly property int cellWidth: iconSize + Style.space(44)
+  readonly property int cellWidth: iconSize + Style.space(56)
   readonly property int cellHeight: iconSize + Style.space(14) + labelHeight
   readonly property int fullHeight: Math.max(1, Math.ceil(items.length / columns)) * cellHeight
 
@@ -61,7 +61,7 @@ StackCard {
 
       Rectangle {
         anchors.fill: parent
-        anchors.margins: Style.space(3)
+        anchors.margins: Style.space(2)
         radius: Math.max(Style.cornerRadius, Style.space(6))
         color: cell.hot ? Style.hoverFill : "transparent"
       }
@@ -71,6 +71,7 @@ StackCard {
         stack: grid.stack
         entry: cell.modelData
         size: grid.iconSize
+        pressed: handle.pressed
         anchors.horizontalCenter: parent.horizontalCenter
         y: Style.space(8)
       }
@@ -82,10 +83,13 @@ StackCard {
         width: parent.width - Style.space(10)
         horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText
-        text: cell.modelData.name
-        wrapMode: Text.WrapAnywhere
+        // Like Finder: break between words (and after - _ .), at most two
+        // lines, shortening the middle so the end of the name stays.
+        text: nameMetrics.elidedText(cell.modelData.name, Qt.ElideMiddle, width * 1.9)
+        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
         maximumLineCount: 2
         elide: Text.ElideRight
+        lineHeight: 1.05
         color: Commons.Color.popups.text
         font.family: Style.font.family
         font.pixelSize: Style.font.small || Math.round(Style.font.body * 0.85)
@@ -101,6 +105,12 @@ StackCard {
         onActivated: cell.modelData.isDir ? grid.stack.enterFolder(cell.modelData.path) : grid.stack.openPath(cell.modelData.path)
       }
     }
+  }
+
+  FontMetrics {
+    id: nameMetrics
+    font.family: Style.font.family
+    font.pixelSize: Style.font.small || Math.round(Style.font.body * 0.85)
   }
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }

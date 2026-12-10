@@ -34,7 +34,8 @@ function effectiveView(view, count, capacity) {
 // and at most 4 rows on screen before the grid scrolls.
 var GRID_MAX_COLUMNS = 5
 var GRID_MAX_ROWS = 4
-var GRID_ICON = { min: 32, max: 96, step: 8, fallback: 48 }
+var LIST_MAX_ROWS = 12
+var GRID_ICON = { min: 32, max: 96, step: 8, fallback: 56 }
 
 function gridColumns(count) {
   return Math.max(3, Math.min(GRID_MAX_COLUMNS, Math.ceil(Math.sqrt(Math.max(1, count)))))
@@ -166,7 +167,7 @@ function fileUrl(path) {
 if (typeof module !== "undefined") {
   module.exports = {
     SORTS: SORTS, VIEWS: VIEWS, DEFAULTS: DEFAULTS,
-    GRID_MAX_COLUMNS: GRID_MAX_COLUMNS, GRID_MAX_ROWS: GRID_MAX_ROWS, gridIconSize: gridIconSize,
+    GRID_MAX_COLUMNS: GRID_MAX_COLUMNS, GRID_MAX_ROWS: GRID_MAX_ROWS, LIST_MAX_ROWS: LIST_MAX_ROWS, gridIconSize: gridIconSize,
     fanPoint: fanPoint, fanCapacity: fanCapacity, effectiveView: effectiveView, gridColumns: gridColumns,
     normalizeSettings: normalizeSettings, parseStat: parseStat, sortEntries: sortEntries,
     extension: extension, isImage: isImage, iconName: iconName, fileUrl: fileUrl

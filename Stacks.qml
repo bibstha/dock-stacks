@@ -50,7 +50,7 @@ Item {
   readonly property int iconSize: Style.space(60)
   readonly property int step: Style.space(68)
   readonly property int radius: Style.space(4200)
-  readonly property int labelMax: Style.space(300)
+  readonly property int labelMax: Style.space(260)
   readonly property int pillHeight: Math.max(Style.space(26), Style.font.body + Style.space(10))
 
   readonly property color pillColor: withAlpha(Commons.Color.menu.background, 0.9)
@@ -382,19 +382,19 @@ Item {
 
       Loader {
         anchors.fill: parent
-        active: root.loaded && root.view === "fan"
+        active: root.loaded && panel.contentRevealed && root.view === "fan"
         sourceComponent: FanView { stack: root }
       }
 
       Loader {
         anchors.fill: parent
-        active: root.loaded && root.view === "grid"
+        active: root.loaded && panel.contentRevealed && root.view === "grid"
         sourceComponent: Item { GridPanel { stack: root } }
       }
 
       Loader {
         anchors.fill: parent
-        active: root.loaded && root.view === "list"
+        active: root.loaded && panel.contentRevealed && root.view === "list"
         sourceComponent: Item { ListPanel { stack: root } }
       }
 

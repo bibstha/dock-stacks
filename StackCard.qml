@@ -14,7 +14,7 @@ Item {
   property int bodyHeight: Style.space(200)
   default property alias content: body.data
 
-  readonly property int pad: Style.spacing.sm
+  readonly property int pad: Style.space(8)
   readonly property int headerHeight: Math.max(Style.space(34), Style.font.subtitle + Style.space(14))
   readonly property int notch: Style.space(9)
   // The tallest body that still fits above the dock icon.
@@ -44,6 +44,15 @@ Item {
       var p = mapToItem(card.stack.canvas, mouse.x, mouse.y)
       card.stack.showOptions(p.x, p.y)
     }
+  }
+
+  Shadow {
+    anchors.fill: surface
+    radius: surface.radius
+    color: Commons.Color.popups.background
+    blur: 1.0
+    strength: 0.3
+    offsetY: 8
   }
 
   Rectangle {
@@ -91,7 +100,8 @@ Item {
       width: visible ? implicitWidth + Style.space(10) : 0
       textFormat: Text.PlainText
       text: Commons.I18n.rightToLeft ? "›" : "‹"
-      color: backMouse.containsMouse ? Commons.Color.accent : Commons.Color.popups.text
+      color: Commons.Color.accent
+      opacity: backMouse.pressed ? 0.5 : backMouse.containsMouse ? 0.8 : 1
       font.family: Style.font.family
       font.pixelSize: Style.font.title
       MouseArea {
@@ -115,7 +125,7 @@ Item {
       color: Commons.Color.popups.text
       font.family: Style.font.family
       font.pixelSize: Style.font.subtitle
-      font.bold: true
+      font.weight: Font.DemiBold
     }
 
     Text {
@@ -124,8 +134,8 @@ Item {
       anchors.verticalCenter: parent.verticalCenter
       textFormat: Text.PlainText
       text: strings.t("open") + " \u{F005C}"
-      color: openMouse.containsMouse ? Commons.Color.accent : Commons.Color.popups.text
-      opacity: openMouse.containsMouse ? 1 : 0.75
+      color: Commons.Color.accent
+      opacity: openMouse.pressed ? 0.5 : openMouse.containsMouse ? 0.8 : 1
       font.family: Style.font.family
       font.pixelSize: Style.font.body
       MouseArea {
