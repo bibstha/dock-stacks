@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Screenshots
+Comment=Recent screenshots in a Mac-like fan
+Exec=omarchy-stack screenshots
+Icon=folder-pictures
+Terminal=false
+Categories=Utility;
+X-Omarchy-Dock-Click=new

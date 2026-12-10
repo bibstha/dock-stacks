@@ -1,0 +1,417 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+import "FanModel.js" as FanModel
+
+// Mac-like dock stacks. `omarchy-stack <folder>` summons this overlay with
+// the pointer position of the dock click, and the folder's items open above
+// that point as a fan, a grid or a list. Click an item to open it, drag it
+// into any app, right click for sort and view options. A click anywhere else
+// or Escape closes the stack.
+Item {
+  id: root
+
+  property var shell: null
+  property var manifest: null
+
+  property bool opened: false
+  property bool loaded: false
+  property bool dragging: false
+  property string rootDir: ""
+  property string dir: ""
+  property var history: []
+  property string title: ""
+  property real pointerX: -1
+  property real pointerY: -1
+  property int limit: 12
+  property var listing: []
+  property int selected: -1
+
+  property var allSettings: ({})
+  readonly property var settings: FanModel.normalizeSettings(allSettings[rootDir])
+  // Grid icon size in logical pixels, shared by every stack.
+  readonly property int gridIcon: FanModel.gridIconSize(allSettings._grid ? allSettings._grid.iconSize : undefined)
+  readonly property var entries: FanModel.sortEntries(listing, settings.sort)
+  readonly property string view: FanModel.effectiveView(settings.view, entries.length, capacity)
+
+  property bool optionsOpen: false
+  property real optionsX: 0
+  property real optionsY: 0
+
+  readonly property alias canvas: canvas
+  readonly property bool canGoBack: history.length > 0
+  readonly property string dirTitle: canGoBack ? dir.split("/").pop() : title
+  readonly property bool revealed: opened && loaded && panel.contentRevealed
+
+  readonly property int iconSize: Style.space(60)
+  readonly property int step: Style.space(68)
+  readonly property int radius: Style.space(4200)
+  readonly property int labelMax: Style.space(300)
+  readonly property int pillHeight: Math.max(Style.space(26), Style.font.body + Style.space(10))
+
+  readonly property color pillColor: withAlpha(Commons.Color.menu.background, 0.9)
+  readonly property color pillText: Commons.Color.menu.text
+  readonly property color pillBorder: withAlpha(Commons.Color.menu.border, 0.25)
+  readonly property color hotColor: Commons.Color.accent
+  readonly property color hotText: Commons.Color.menu.background
+
+  // Where the stack opens, in the overlay's own coordinates: above the dock
+  // icon that was clicked, or bottom center when the pointer is unknown.
+  readonly property var monitor: panel.targetMonitor
+  readonly property real pointerLocalX: monitor && pointerX >= 0 ? pointerX - monitor.x : canvas.width / 2
+  readonly property real pointerLocalY: monitor && pointerY >= 0 ? pointerY - monitor.y : canvas.height - Style.space(40)
+  readonly property real baseX: Math.max(labelMax + iconSize, Math.min(canvas.width - iconSize * 4, pointerLocalX))
+  readonly property real baseY: Math.max(step * 3, Math.min(canvas.height - iconSize * 0.5, pointerLocalY - iconSize * 0.7))
+  readonly property real cardBottom: Math.max(Style.space(200), pointerLocalY - iconSize * 0.6)
+  readonly property int capacity: FanModel.fanCapacity(baseY, step, Style.space(16), pillHeight + Style.space(24), limit)
+
+  readonly property string cacheHome: Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")
+  readonly property string thumbDir: cacheHome + "/omarchy-stacks/thumbnails"
+  readonly property string sharedThumbDir: cacheHome + "/thumbnails/large"
+  // Names of the cached thumbnails that exist: "own/<key>.png", "fd/<md5>.png".
+  property var thumbSet: ({})
+  property bool listed: false
+  property bool scanned: false
+  readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/omarchy-stacks"
+
+  function withAlpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
+
+  function open(payloadJson) {
+    var payload = ({})
+    try { payload = JSON.parse(payloadJson || "{}") } catch (e) { payload = ({}) }
+    var nextDir = String(payload.dir || "").replace(/\/+$/, "")
+    if (!nextDir || nextDir[0] !== "/") { root.dismiss(); return }
+
+    closeTimer.stop()
+    root.dragging = false
+    root.optionsOpen = false
+    root.selected = -1
+    root.history = []
+    root.rootDir = nextDir
+    root.title = String(payload.title || nextDir.split("/").pop() || nextDir).slice(0, 80)
+    root.pointerX = Number(payload.x) >= 0 ? Number(payload.x) : -1
+    root.pointerY = Number(payload.y) >= 0 ? Number(payload.y) : -1
+    root.limit = Math.max(1, Math.min(40, Number(payload.limit) || 12))
+    root.list(nextDir)
+
+    root.opened = true
+    panel.shown = true
+    Qt.callLater(function() { keys.forceActiveFocus() })
+  }
+
+  // The shell calls this from hide(); let the stack fold back before the
+  // overlay goes away.
+  function close() {
+    if (!root.opened) return
+    root.opened = false
+    root.optionsOpen = false
+    closeTimer.restart()
+  }
+
+  function dismiss() {
+    if (root.shell && typeof root.shell.hide === "function")
+      root.shell.hide((root.manifest && root.manifest.id) || "bibstha.stacks")
+    else root.close()
+  }
+
+  // Moving between folders keeps the old items up until the new ones arrive,
+  // so the panel doesn't blink.
+  function list(path, keep) {
+    root.dir = path
+    if (!keep) {
+      root.loaded = false
+      root.listing = []
+      root.listed = false
+      root.scanned = false
+      thumbScan.running = false
+      thumbScan.running = true
+    }
+    lister.running = false
+    lister.target = path
+    lister.running = true
+  }
+
+  function enterFolder(path) {
+    root.history = root.history.concat([root.dir])
+    root.selected = -1
+    root.list(path, true)
+  }
+
+  function goBack() {
+    if (!root.canGoBack) return
+    var h = root.history.slice()
+    var prev = h.pop()
+    root.history = h
+    root.selected = -1
+    root.list(prev, true)
+  }
+
+  function openPath(path) {
+    root.dismiss()
+    Quickshell.execDetached(["xdg-open", path])
+  }
+
+  // At (x, y) in the overlay; without a point, beside the dock icon.
+  function showOptions(x, y) {
+    root.optionsX = x === undefined || x === "" ? root.pointerLocalX + Style.space(12) : Number(x)
+    root.optionsY = y === undefined ? root.cardBottom : Number(y)
+    root.optionsOpen = true
+  }
+
+  function setSetting(key, value) {
+    var next = ({})
+    for (var k in root.allSettings) next[k] = root.allSettings[k]
+    var mine = FanModel.normalizeSettings(next[root.rootDir])
+    mine[key] = value
+    next[root.rootDir] = mine
+    root.saveSettings(next)
+    root.optionsOpen = false
+    root.selected = -1
+  }
+
+  function saveSettings(next) {
+    root.allSettings = next
+    settingsFile.setText(JSON.stringify(next, null, 2) + "\n")
+  }
+
+  // Ctrl or Super with + and - size the grid's icons, as on a Mac.
+  function resizeGrid(delta) {
+    var next = ({})
+    for (var k in root.allSettings) next[k] = root.allSettings[k]
+    next._grid = { iconSize: FanModel.gridIconSize(root.gridIcon + delta) }
+    root.saveSettings(next)
+  }
+
+  // For `omarchy-shell shell call bibstha.stacks setView grid` while a
+  // stack is open.
+  function setView(value) { if (root.rootDir && FanModel.VIEWS.indexOf(value) >= 0) root.setSetting("view", value) }
+  function setSort(value) { if (root.rootDir && FanModel.SORTS.indexOf(value) >= 0) root.setSetting("sort", value) }
+
+  function thumbnailKey(entry) { return Qt.md5(entry.path + "\n" + entry.modified) }
+
+  function thumbnailSources(entry, url) {
+    var out = []
+    var own = root.thumbnailKey(entry) + ".png"
+    if (root.thumbSet["own/" + own]) out.push("file://" + root.thumbDir + "/" + own)
+    var shared = Qt.md5(url) + ".png"
+    if (root.thumbSet["fd/" + shared]) out.push("file://" + root.sharedThumbDir + "/" + shared)
+    out.push(url)
+    return out
+  }
+
+  // Makes small thumbnails for the images that have none yet, in the
+  // background at low priority, then picks them up.
+  function makeThumbnails() {
+    if (thumbMaker.running) return
+    var args = []
+    var list = root.entries
+    for (var i = 0; i < list.length && args.length < 400; i++) {
+      var e = list[i]
+      if (e.isDir || !FanModel.isImage(e.name)) continue
+      var own = root.thumbnailKey(e) + ".png"
+      if (root.thumbSet["own/" + own] || root.thumbSet["fd/" + Qt.md5(FanModel.fileUrl(e.path)) + ".png"]) continue
+      args.push(root.thumbDir + "/" + own, e.path)
+    }
+    if (args.length === 0) return
+    thumbMaker.pairs = args
+    thumbMaker.running = true
+  }
+
+  function iconSources(entry) {
+    var name = FanModel.iconName(entry.name, entry.isDir)
+    var group = entry.isDir ? "places" : "mimetypes"
+    return [
+      "/usr/share/icons/breeze/" + group + "/64/" + name + ".svg",
+      Quickshell.iconPath(name, true),
+      Quickshell.iconPath(entry.isDir ? "folder" : "text-x-generic", true)
+    ].filter(function(s) { return !!s })
+  }
+
+  // How many items the keyboard can walk in this view, counting the fan's
+  // "Open in Files" button as the last.
+  function selectable() {
+    if (root.view === "fan") return Math.min(root.entries.length, root.capacity) + 1
+    return Math.min(root.entries.length, 600)
+  }
+
+  function activateSelected() {
+    var n = root.selectable()
+    if (root.selected < 0 || root.selected >= n) return
+    if (root.view === "fan" && root.selected === n - 1) { root.openPath(root.dir); return }
+    var entry = root.entries[root.selected]
+    if (entry.isDir && root.view !== "fan") root.enterFolder(entry.path)
+    else root.openPath(entry.path)
+  }
+
+  // Lists a folder without following anything outside it: one stat call over
+  // its visible entries, NUL-separated so any file name survives.
+  Process {
+    id: lister
+    property string target: ""
+    command: ["bash", "-c", "cd -- \"$1\" 2>/dev/null || exit 0; shopt -s nullglob; set -- *; [ $# -gt 0 ] || exit 0; exec stat --printf '%Z\\t%W\\t%Y\\t%F\\t%n\\0' -- \"$@\" 2>/dev/null", "omarchy-stack", target]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        if (lister.target !== root.dir) return
+        root.listing = FanModel.parseStat(text, root.dir)
+        root.listed = true
+        root.loaded = root.listed && root.scanned
+        if (root.scanned) root.makeThumbnails()
+      }
+    }
+  }
+
+  Process {
+    id: thumbScan
+    command: ["bash", "-c", "ls -1 -- \"$1\" 2>/dev/null | sed 's|^|own/|'; ls -1 -- \"$2\" 2>/dev/null | sed 's|^|fd/|'", "omarchy-stack", root.thumbDir, root.sharedThumbDir]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var set = ({})
+        var lines = String(text || "").split("\n")
+        for (var i = 0; i < lines.length; i++) if (lines[i]) set[lines[i]] = true
+        root.thumbSet = set
+        if (root.scanned) return
+        root.scanned = true
+        root.loaded = root.listed && root.scanned
+        if (root.listed) root.makeThumbnails()
+      }
+    }
+  }
+
+  // Pairs of (thumbnail, image). ImageMagick or libvips, whichever is there;
+  // without either, icons just decode the full image.
+  Process {
+    id: thumbMaker
+    property var pairs: []
+    command: ["nice", "-n", "15", "bash", "-c",
+      "if command -v magick >/dev/null; then gen() { magick \"$2[0]\" -auto-orient -thumbnail 256x256 -strip \"$1.tmp.png\"; }; "
+      + "elif command -v vipsthumbnail >/dev/null; then gen() { vipsthumbnail \"$2\" -s 256 -o \"$1.tmp.png\"; }; else exit 0; fi; "
+      + "mkdir -p -- \"$(dirname -- \"$1\")\" || exit 0; "
+      + "while [ $# -ge 2 ]; do [ -e \"$1\" ] || { gen \"$1\" \"$2\" 2>/dev/null && mv -f -- \"$1.tmp.png\" \"$1\"; rm -f -- \"$1.tmp.png\"; }; shift 2; done",
+      "omarchy-stack"].concat(pairs)
+    onExited: if (root.opened) { thumbScan.running = false; thumbScan.running = true }
+  }
+
+  FileView {
+    id: settingsFile
+    path: root.stateDir + "/settings.json"
+    atomicWrites: true
+    printErrors: false
+    blockLoading: true
+    onLoaded: {
+      try {
+        var parsed = JSON.parse(text() || "{}")
+        root.allSettings = parsed && typeof parsed === "object" ? parsed : ({})
+      } catch (e) { root.allSettings = ({}) }
+    }
+  }
+
+  Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", root.stateDir])
+
+  Timer {
+    id: closeTimer
+    interval: Style.duration(140)
+    onTriggered: {
+      panel.shown = false
+      root.dragging = false
+      root.listing = []
+      root.loaded = false
+    }
+  }
+
+  OverlayWindow {
+    id: panel
+    shown: false
+    color: "transparent"
+    WlrLayershell.namespace: "bibstha-stacks"
+    // While a file is being dragged out, take no input at all so the drop
+    // lands on whatever window is under the pointer.
+    mask: root.dragging ? noInput : null
+
+    Region { id: noInput }
+
+    Item {
+      id: canvas
+      anchors.fill: parent
+      opacity: root.dragging ? 0 : 1
+
+      MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.AllButtons
+        onPressed: root.dismiss()
+      }
+
+      Item {
+        id: keys
+        anchors.fill: parent
+        focus: true
+        Keys.onPressed: function(event) {
+          var n = root.selectable()
+          var fan = root.view === "fan"
+          var cols = FanModel.gridColumns(Math.min(root.entries.length, 600))
+          var mod = (event.modifiers & Qt.ControlModifier) || (event.modifiers & Qt.MetaModifier)
+          if (mod && root.view === "grid" && (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal)) {
+            root.resizeGrid(8)
+          } else if (mod && root.view === "grid" && event.key === Qt.Key_Minus) {
+            root.resizeGrid(-8)
+          } else if (event.key === Qt.Key_Escape) {
+            if (root.optionsOpen) root.optionsOpen = false
+            else root.dismiss()
+          } else if (event.key === Qt.Key_Backspace || (event.key === Qt.Key_Left && root.view === "list")) {
+            root.goBack()
+          } else if (event.key === Qt.Key_Up) {
+            var up = root.view === "grid" ? -cols : (fan ? 1 : -1)
+            root.selected = root.selected < 0 ? (fan ? 0 : n - 1) : Math.max(0, Math.min(n - 1, root.selected + up))
+          } else if (event.key === Qt.Key_Down) {
+            var down = root.view === "grid" ? cols : (fan ? -1 : 1)
+            root.selected = root.selected < 0 ? 0 : Math.max(0, Math.min(n - 1, root.selected + down))
+          } else if (root.view === "grid" && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
+            var forward = event.key === Qt.Key_Right ? !Commons.I18n.rightToLeft : Commons.I18n.rightToLeft
+            root.selected = Math.max(0, Math.min(n - 1, root.selected + (forward ? 1 : -1)))
+          } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            root.activateSelected()
+          } else {
+            return
+          }
+          event.accepted = true
+        }
+      }
+
+      Loader {
+        anchors.fill: parent
+        active: root.loaded && root.view === "fan"
+        sourceComponent: FanView { stack: root }
+      }
+
+      Loader {
+        anchors.fill: parent
+        active: root.loaded && root.view === "grid"
+        sourceComponent: Item { GridPanel { stack: root } }
+      }
+
+      Loader {
+        anchors.fill: parent
+        active: root.loaded && root.view === "list"
+        sourceComponent: Item { ListPanel { stack: root } }
+      }
+
+      // Clicks beside the options menu close just the menu.
+      MouseArea {
+        anchors.fill: parent
+        visible: root.optionsOpen
+        acceptedButtons: Qt.AllButtons
+        onPressed: root.optionsOpen = false
+      }
+
+      OptionsMenu {
+        visible: root.optionsOpen
+        stack: root
+        atX: root.optionsX
+        atY: root.optionsY
+      }
+    }
+  }
+}

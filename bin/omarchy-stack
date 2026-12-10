@@ -1,0 +1,46 @@
+#!/bin/bash
+# Open a Mac-like dock stack of a folder: its newest files fan out above the
+# pointer (the dock icon that was clicked). Needs the bibstha.stacks plugin in
+# the Omarchy shell.
+#
+#   omarchy-stack <folder> [title]
+#   omarchy-stack downloads | screenshots    shortcuts for the usual folders
+#
+# Set OMARCHY_STACK_LIMIT to change how many files the fan shows (default 12,
+# fewer when the screen is short).
+
+set -euo pipefail
+
+case ${1:-} in
+  "" | -h | --help)
+    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    exit 0
+    ;;
+  downloads)
+    dir=$(xdg-user-dir DOWNLOAD 2>/dev/null || true)
+    [[ -n $dir && $dir != "$HOME" ]] || dir=$HOME/Downloads
+    title=${2:-$(basename "$dir")}
+    ;;
+  screenshots)
+    pictures=$(xdg-user-dir PICTURES 2>/dev/null || true)
+    [[ -n $pictures && $pictures != "$HOME" ]] || pictures=$HOME/Pictures
+    dir=${OMASNAP_SCREENSHOT_DIR:-${OMARCHY_SCREENSHOT_DIR:-$pictures/Screenshots}}
+    title=${2:-Screenshots}
+    ;;
+  *)
+    dir=$1
+    title=${2:-$(basename "$dir")}
+    ;;
+esac
+
+dir=$(realpath -m -- "$dir")
+mkdir -p -- "$dir"
+
+read -r x y < <(hyprctl cursorpos 2>/dev/null | tr -d ',' || echo "-1 -1")
+
+payload=$(jq -cn --arg dir "$dir" --arg title "$title" \
+  --argjson x "${x:--1}" --argjson y "${y:--1}" \
+  --argjson limit "${OMARCHY_STACK_LIMIT:-12}" \
+  '{dir: $dir, title: $title, x: $x, y: $y, limit: $limit}')
+
+exec omarchy-shell shell summon bibstha.stacks "$payload" >/dev/null

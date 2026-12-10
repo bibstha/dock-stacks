@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Downloads
+Comment=Recent downloads in a Mac-like fan
+Exec=omarchy-stack downloads
+Icon=folder-download
+Terminal=false
+Categories=Utility;
+X-Omarchy-Dock-Click=new

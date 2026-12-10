@@ -1,0 +1,18 @@
+{
+  "open": "Open in Files",
+  "more": { "one": "%1 more in Files", "other": "%1 more in Files" },
+  "empty": "%1 is empty",
+  "emptyFolder": "No items",
+  "openFolder": "Open “%1”",
+  "sortBy": "Sort by",
+  "sort.name": "Name",
+  "sort.added": "Date Added",
+  "sort.modified": "Date Modified",
+  "sort.created": "Date Created",
+  "sort.kind": "Kind",
+  "viewAs": "View content as",
+  "view.fan": "Fan",
+  "view.grid": "Grid",
+  "view.list": "List",
+  "view.auto": "Automatic"
+}

@@ -1,0 +1,77 @@
+# Design notes
+
+How Stacks tries to match macOS Dock stacks, what was found, and what is
+still a guess. Update this when a number gets checked on a real Mac.
+
+## Behavior taken from macOS
+
+- Right-clicking (Control-clicking) a stack shows its options: **Sort by**
+  (Name, Date Added, Date Modified, Date Created, Kind), **Display as**
+  (Folder, Stack) and **View content as** (Fan, Grid, List, Automatic).
+  [Apple: Organize files in stacks][apple-stacks],
+  [OSXDaily: stack view styles][osxdaily]
+- **Fan** shows part of the folder on an arc rising from the dock icon. The
+  closest items follow the sort order, and the top button opens the folder in
+  the file manager ("N more in Finder" when items don't fit).
+  [MacSales: use Dock stacks][macsales]
+- **Grid** is a scrollable panel of icons. Folders open inside the grid,
+  with a back button. Grid stacks have scrolled since 10.6 Snow Leopard.
+  [Wikipedia: Stacks][wiki-stacks]
+- **List** is a menu-like list, and folders open without leaving it.
+  [MacSales: use Dock stacks][macsales]
+- **Automatic** picks Fan or Grid by how many items the stack has.
+  [OSXDaily: stack view styles][osxdaily]
+- Grid icon size can be changed from the keyboard, as older OS X allowed. Here
+  it is Ctrl or Super with `+` or `-`, saved for every stack.
+  [O'Reilly: Setting up the Dock][oreilly]
+
+### Not matched
+
+- **Display as Folder or Stack** changes the dock icon itself. The Omarchy
+  dock draws its own icons and has no hook for this, so it is left out.
+- The options live inside the open stack, not on the dock icon's right-click
+  menu. That menu is built into the Omarchy dock, and it has no way to add
+  entries from a `.desktop` file.
+- Mac "Date Added" is Spotlight metadata. Linux has no equivalent, so this
+  uses the inode change time. It changes when a file is moved or renamed
+  into the folder, which is close. It also changes on chmod or chown, which a
+  Mac would ignore.
+
+## Grid size
+
+No source gives the exact size of the macOS grid stack: columns, rows before
+it scrolls, or icon size. The forum threads and guides only say that it
+scrolls and that icon size could be changed. So these are deliberate,
+compact defaults, chosen so the grid reads as a popover above the dock and
+not a window:
+
+| Setting | Value | Why |
+|---|---|---|
+| Columns | 3 to 5, about √n | Grows with the item count but stays roughly square; macOS grids look about 4–5 wide for a busy Downloads folder |
+| Visible rows | at most 4, then scroll | Keeps the panel in the lower part of the screen, near the dock |
+| Icon | 48 px (32–96, steps of 8) | Smaller than Finder's 64 px icon view default, close to how a Dock grid looks |
+| Cell | icon + 44 wide, icon + 14 + two label lines tall | Room for a two-line, middle-elided name under each icon |
+
+With the defaults, a full grid is about 460 × 450 logical px.
+
+To check: open a Downloads grid stack on a current Mac with a known item
+count. Note the visible columns and rows, measure an icon against the Dock,
+and update the table and `GRID_*` in `FanModel.js`.
+
+## Fan geometry
+
+Measured by eye against macOS screenshots, not from a spec:
+
+- Items sit on a circle of radius 4200 px, so the top of a 12-item fan drifts
+  about 100 px to the right.
+- Each row is tilted half of the circle's slope. That is about 5° at the top,
+  because the full slope looked too steep with long file names.
+- Icons are 60 px with a 68 px step. The fan shows up to 12 items, fewer when
+  the screen is short.
+- The motion is a staggered 190 ms rise, with a 120 ms fold back.
+
+[apple-stacks]: https://support.apple.com/guide/mac-help/organize-files-in-stacks-mh35846/10.15/mac
+[osxdaily]: https://osxdaily.com/2015/04/05/control-stacks-display-style-mac-dock-osx/
+[macsales]: https://eshop.macsales.com/blog/64838-use-dock-stacks-in-macos/
+[wiki-stacks]: https://en.wikipedia.org/wiki/Stacks_(Mac_OS)
+[oreilly]: https://www.oreilly.com/library/view/os-x-yosemite/9781491948484/ch04s02.html

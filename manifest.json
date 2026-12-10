@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "bibstha.stacks",
+  "name": "Stacks",
+  "version": "0.1.0",
+  "author": "bibstha",
+  "license": "MIT",
+  "description": "Mac-like dock stacks: fans out the newest files of a folder above the dock icon that opened it",
+  "kinds": ["overlay"],
+  "keepLoaded": true,
+  "entryPoints": { "overlay": "Stacks.qml" }
+}
