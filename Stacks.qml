@@ -110,6 +110,7 @@ Item {
     root.selected = -1
     root.history = []
     root.rootDir = nextDir
+    if (root.seenDirs.indexOf(nextDir) < 0) root.seenDirs = root.seenDirs.concat([nextDir])
     root.title = String(payload.title || nextDir.split("/").pop() || nextDir).slice(0, 80)
     root.pointerX = Number(payload.x) >= 0 ? Number(payload.x) : -1
     root.pointerY = Number(payload.y) >= 0 ? Number(payload.y) : -1
@@ -173,6 +174,95 @@ Item {
     // listing on screen the refresh waits until the stack has opened.
     if (cached) refreshTimer.restart()
     else root.refresh()
+  }
+
+  // Folders kept current in the background: those with saved settings and
+  // those opened since the shell started. A change re-reads the folder, so
+  // the cached listing is already up to date at the next open.
+  property var seenDirs: []
+  readonly property var watchedDirs: {
+    var out = []
+    var add = function(d) { if (d && d[0] === "/" && out.indexOf(d) < 0 && out.length < 16) out.push(d) }
+    for (var k in root.allSettings) add(k)
+    for (var i = 0; i < root.seenDirs.length; i++) add(root.seenDirs[i])
+    return out
+  }
+  property var staleDirs: []
+  onWatchedDirsChanged: root.watch()
+
+  // The folders the running watcher covers. Changed only when the set does
+  // (settings are rewritten on every change), and the watcher restarts on
+  // the next tick: stopping and starting it in one go drops its output.
+  property var watching: []
+
+  function watch() {
+    if (root.watchedDirs.join("\n") === root.watching.join("\n")) return
+    watcher.running = false
+    root.watching = root.watchedDirs
+    Qt.callLater(function() { watcher.running = root.watching.length > 0 })
+    root.staleDirs = root.watchedDirs.filter(function(d) { return !root.listingCache[d] })
+    if (root.staleDirs.length) staleTimer.restart()
+  }
+
+  function markStale(path) {
+    path = String(path || "").replace(/\/+$/, "")
+    if (!path || root.staleDirs.indexOf(path) >= 0) { staleTimer.restart(); return }
+    root.staleDirs = root.staleDirs.concat([path])
+    staleTimer.restart()
+  }
+
+  Process {
+    id: watcher
+    command: ["bash", "-c",
+      "ds=(); for d in \"$@\"; do [ -d \"$d\" ] && ds+=(\"$d\"); done; [ ${#ds[@]} -gt 0 ] || exit 0; "
+      + "exec inotifywait -m -q -e create,delete,moved_to,moved_from,close_write,attrib --format '%w' -- \"${ds[@]}\"",
+      "omarchy-stack"].concat(root.watching)
+    stdout: SplitParser { onRead: data => root.markStale(data) }
+  }
+
+  // Waits for a burst of changes (a download writing) to settle.
+  Timer {
+    id: staleTimer
+    interval: 250
+    onTriggered: root.refreshStale()
+  }
+
+  function refreshStale() {
+    if (backgroundLister.running || root.staleDirs.length === 0) return
+    var dirs = root.staleDirs.slice()
+    var next = dirs.shift()
+    root.staleDirs = dirs
+    // The folder on screen: the regular refresh updates it in place.
+    if (root.opened && next === root.dir) root.refresh()
+    else {
+      backgroundLister.target = next
+      backgroundLister.running = true
+    }
+    if (dirs.length) staleTimer.restart()
+  }
+
+  Process {
+    id: backgroundLister
+    property string target: ""
+    command: lister.command.slice(0, -1).concat([target])
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var path = backgroundLister.target
+        var fresh = FanModel.parseStat(text, path)
+        root.storeListing(path, fresh)
+        if (path === root.dir && !root.opened && JSON.stringify(fresh) !== JSON.stringify(root.listing)) root.listing = fresh
+        // New images get their thumbnails now rather than at the next open.
+        if (root.scanned) root.makeThumbnails(FanModel.sortEntries(fresh, "added"))
+      }
+    }
+    onExited: if (root.staleDirs.length) staleTimer.restart()
+  }
+
+  function storeListing(path, fresh) {
+    var next = ({})
+    for (var k in root.listingCache) next[k] = root.listingCache[k]
+    next[path] = fresh
+    root.listingCache = next
   }
 
   function refresh() {
@@ -257,10 +347,10 @@ Item {
 
   // Makes small thumbnails for the images that have none yet, in the
   // background at low priority, then picks them up.
-  function makeThumbnails() {
+  function makeThumbnails(entries) {
     if (thumbMaker.running) return
     var args = []
-    var list = root.entries
+    var list = entries || root.entries
     for (var i = 0; i < list.length && args.length < 400; i++) {
       var e = list[i]
       if (e.isDir || !FanModel.isImage(e.name)) continue
@@ -309,10 +399,7 @@ Item {
       onStreamFinished: {
         if (lister.target !== root.dir) return
         var fresh = FanModel.parseStat(text, root.dir)
-        var next = ({})
-        for (var k in root.listingCache) next[k] = root.listingCache[k]
-        next[root.dir] = fresh
-        root.listingCache = next
+        root.storeListing(root.dir, fresh)
         // Unchanged since the cached copy: keep what's on screen as it is.
         if (!root.listed || JSON.stringify(fresh) !== JSON.stringify(root.listing)) root.listing = fresh
         root.listed = true
@@ -349,7 +436,7 @@ Item {
       + "mkdir -p -- \"$(dirname -- \"$1\")\" || exit 0; "
       + "while [ $# -ge 2 ]; do [ -e \"$1\" ] || { gen \"$1\" \"$2\" 2>/dev/null && mv -f -- \"$1.tmp.png\" \"$1\"; rm -f -- \"$1.tmp.png\"; }; shift 2; done",
       "omarchy-stack"].concat(pairs)
-    onExited: if (root.opened) { thumbScan.running = false; thumbScan.running = true }
+    onExited: { thumbScan.running = false; thumbScan.running = true }
   }
 
   FileView {
@@ -369,6 +456,7 @@ Item {
   Component.onCompleted: {
     Quickshell.execDetached(["mkdir", "-p", root.stateDir])
     thumbScan.running = true
+    root.watch()
   }
 
   // Another app taking focus (one launched from the dock, say) closes the

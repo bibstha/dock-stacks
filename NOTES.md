@@ -107,10 +107,12 @@ What made the difference:
   compositor to create a surface and report its size and scale.
 - **The last view stays built.** Reopening only shows it again and plays the
   animation.
-- **The listing is cached per folder.** The stack draws from the last listing
-  at once, and the refresh (`stat`, plus a thumbnail-cache check) starts
-  after the opening animation, because starting a process stalls the shell
-  for a moment.
+- **The listing is cached per folder and kept current.** The stack draws
+  from the cached listing at once. `inotifywait` (an Omarchy dependency)
+  watches each stack folder, and a change re-reads the folder and makes
+  thumbnails for new images in the background, so a fresh download is
+  already there at the next click. A refresh after the opening animation
+  covers anything the watcher missed.
 - **The drag image loads only when a drag starts.** A QML `Drag.imageSource`
   loads synchronously, and a dozen full-size 4K screenshots took about
   300 ms. It now uses the small cached thumbnail.
