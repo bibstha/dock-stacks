@@ -1,6 +1,6 @@
 #!/bin/bash
 # Open a Mac-like dock stack of a folder: its newest files fan out above the
-# pointer (the dock icon that was clicked). Needs the bibstha.stacks plugin in
+# pointer (the dock icon that was clicked). Needs the dock-stacks plugin in
 # the Omarchy shell.
 #
 #   omarchy-stack <folder> [title]
@@ -43,4 +43,4 @@ payload=$(jq -cn --arg dir "$dir" --arg title "$title" \
   --argjson limit "${OMARCHY_STACK_LIMIT:-12}" \
   '{dir: $dir, title: $title, x: $x, y: $y, limit: $limit}')
 
-exec omarchy-shell shell summon bibstha.stacks "$payload" >/dev/null
+exec omarchy-shell shell summon dock-stacks "$payload" >/dev/null

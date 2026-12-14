@@ -54,9 +54,9 @@ or smaller.
 
 ```bash
 git clone https://github.com/bibstha/omarchy-stacks ~/.local/share/omarchy-stacks
-ln -s ~/.local/share/omarchy-stacks ~/.config/omarchy/plugins/bibstha.stacks
+ln -s ~/.local/share/omarchy-stacks ~/.config/omarchy/plugins/dock-stacks
 ln -s ~/.local/share/omarchy-stacks/bin/omarchy-stack ~/.local/bin/omarchy-stack
-omarchy plugin enable bibstha.stacks
+omarchy plugin enable dock-stacks
 ```
 
 ## Add stacks to the dock

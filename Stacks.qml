@@ -147,7 +147,7 @@ Item {
 
   function dismiss() {
     if (root.shell && typeof root.shell.hide === "function")
-      root.shell.hide((root.manifest && root.manifest.id) || "bibstha.stacks")
+      root.shell.hide((root.manifest && root.manifest.id) || "dock-stacks")
     else root.close()
   }
 
@@ -328,7 +328,7 @@ Item {
     root.saveSettings(next)
   }
 
-  // For `omarchy-shell shell call bibstha.stacks setView grid` while a
+  // For `omarchy-shell shell call dock-stacks setView grid` while a
   // stack is open.
   function setView(value) { if (root.rootDir && FanModel.VIEWS.indexOf(value) >= 0) root.setSetting("view", value) }
   function setSort(value) { if (root.rootDir && FanModel.SORTS.indexOf(value) >= 0) root.setSetting("sort", value) }
@@ -496,7 +496,7 @@ Item {
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.namespace: "bibstha-stacks"
+        WlrLayershell.namespace: "dock-stacks"
         WlrLayershell.keyboardFocus: current && root.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         // Mapped all the time but takes no input until it shows a stack; while a
         // file is dragged out it takes none either, so the drop lands on
