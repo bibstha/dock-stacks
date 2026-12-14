@@ -53,9 +53,9 @@ or smaller.
 ## Install
 
 ```bash
-git clone https://github.com/bibstha/omarchy-stacks ~/.local/share/omarchy-stacks
-ln -s ~/.local/share/omarchy-stacks ~/.config/omarchy/plugins/dock-stacks
-ln -s ~/.local/share/omarchy-stacks/bin/omarchy-stack ~/.local/bin/omarchy-stack
+git clone https://github.com/bibstha/dock-stacks ~/.local/share/dock-stacks
+ln -s ~/.local/share/dock-stacks ~/.config/omarchy/plugins/dock-stacks
+ln -s ~/.local/share/dock-stacks/bin/omarchy-stack ~/.local/bin/omarchy-stack
 omarchy plugin enable dock-stacks
 ```
 
@@ -64,7 +64,7 @@ omarchy plugin enable dock-stacks
 Copy the two example launchers, Downloads and Screenshots:
 
 ```bash
-cp ~/.local/share/omarchy-stacks/applications/*.desktop ~/.local/share/applications/
+cp ~/.local/share/dock-stacks/applications/*.desktop ~/.local/share/applications/
 ```
 
 Then open the dock's app grid and pin **Downloads** and **Screenshots**.
