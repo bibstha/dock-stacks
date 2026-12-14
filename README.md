@@ -6,9 +6,7 @@ folder in the dock and its newest files fan out above it.
 > [!WARNING]
 > **Built entirely by Claude (Anthropic's AI).** All of the code, docs and
 > screenshots here were written by Claude. I haven't reviewed the code, and I
-> take no responsibility for what it does. Use it at your own risk. The
-> screenshots are mock-ups Claude made in a browser from the plugin's layout,
-> not captures of the running plugin.
+> take no responsibility for what it does. Use it at your own risk.
 
 <p align="center">
   <img src="assets/screenshots/dock.jpg" width="720" alt="The Omarchy dock with the Downloads stack open: the newest files fan out above its icon">
