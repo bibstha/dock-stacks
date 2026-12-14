@@ -1,19 +1,62 @@
 # Stacks for Omarchy
 
 Mac-like dock stacks for the [Omarchy](https://omarchy.org) shell. Click a
-stack in the dock and the newest files of its folder fan out above the icon:
+stack in the dock and the newest files of its folder fan out above the icon.
 
-- click a file to open it
-- drag a file into any app (the fan gets out of the way while you drag)
-- click the pill at the top to open the folder, or see how many more there are
-- right click the stack for its options, as on a Mac: sort by Name, Date
-  Added, Date Modified, Date Created or Kind, and view as Fan, Grid, List or
-  Automatic (a fan when everything fits, else a grid). Choices are kept per
-  folder
-- in Grid and List, folders open in place with a back button; Ctrl or Super
-  with + and - resize grid icons
-- Escape or a click anywhere else closes the stack; arrow keys and Enter work
-  too
+<p align="center">
+  <img src="assets/screenshots/dock.jpg" width="720" alt="The Omarchy dock with the Downloads stack open: the newest files fan out above its icon">
+</p>
+
+## Features
+
+### Fan
+
+<img src="assets/screenshots/fan.jpg" width="300" align="right" alt="A fan of files rising from the Downloads stack, with one name highlighted">
+
+The newest files rise from the dock icon on a gentle arc, as on a Mac.
+
+- Click a file to open it.
+- Drag a file into any app. The fan gets out of the way while you drag, so
+  the drop lands in the window below.
+- The round button on top opens the folder, and says how many more files
+  there are when they don't all fit ("3 more in Files").
+- Images show as thumbnails; other files get their file-type icon.
+
+<br clear="right">
+
+### Options on right click
+
+<img src="assets/screenshots/menu.jpg" width="340" align="right" alt="The stack's right-click menu: Sort by and View content as, over the fan">
+
+Right click a stack for its options, as on a Mac:
+
+- **Sort by** Name, Date Added, Date Modified, Date Created or Kind
+- **View content as** Fan, Grid, List or Automatic (a fan when everything
+  fits, else a grid)
+- **Open "Downloads"** in the file manager
+
+Choices are kept per folder: Downloads can be a fan while Screenshots is a
+list.
+
+<br clear="right">
+
+### Grid and List
+
+<p>
+  <img src="assets/screenshots/grid.jpg" width="49%" alt="Grid view: a panel of file icons above the dock">
+  <img src="assets/screenshots/list.jpg" width="41%" alt="List view: a menu-like list of files, with a folder row">
+</p>
+
+- **Grid** is a scrolling panel of icons; **List** is a menu-like list.
+- Folders open in place, with a back button.
+- Ctrl or Super with + and - resize grid icons.
+
+### Keyboard
+
+Escape or a click anywhere else closes the stack. Arrow keys and Enter work
+too.
+
+## Details
 
 Images show as thumbnails. Small copies are made in the background with
 ImageMagick or libvips, when either is installed, and kept in
